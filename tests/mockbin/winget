@@ -1,0 +1,51 @@
+#!/bin/sh
+# Mock winget untuk smoke test Update-WingetPackage.ps1.
+# Meniru output tabel `winget upgrade` dan perilaku upgrade per paket.
+# Paket "Vendor.FailingApp" selalu gagal (exit 1); paket lain berhasil.
+# Dipakai hanya oleh tests/smoke.ps1, bukan winget asli.
+
+if [ "$1" = "--version" ]; then
+    echo "v1.9.25200"
+    exit 0
+fi
+
+if [ "$1" = "upgrade" ]; then
+    # Mode per-paket: cari --id <nilai>
+    prev=""
+    pkgid=""
+    for arg in "$@"; do
+        if [ "$prev" = "--id" ]; then
+            pkgid="$arg"
+        fi
+        prev="$arg"
+    done
+    if [ -n "$pkgid" ]; then
+        if [ "$pkgid" = "Vendor.FailingApp" ]; then
+            echo "Failed to install Vendor.FailingApp"
+            echo "An unexpected error occurred while executing the command:"
+            echo "0x8a150014 : The installer failed with exit code: 1603"
+            exit 1
+        fi
+        echo "Found an existing package already installed. Trying to upgrade the installed package..."
+        echo "Successfully installed"
+        exit 0
+    fi
+
+    # Mode daftar: tabel seperti winget asli.
+    if [ "${MOCK_WINGET_EMPTY:-0}" = "1" ]; then
+        echo "No applicable update found."
+        exit 0
+    fi
+    cat <<'EOF'
+Name                 Id                    Version   Available Source
+--------------------------------------------------------------------------------
+My Spaced App        Vendor.SpacedApp      0.9.0     1.0.0     winget
+Good App             Vendor.GoodApp        1.0.0     1.1.0     winget
+Failing App          Vendor.FailingApp     3.0.2     3.1.0     winget
+Another Tool         Vendor.AnotherTool    2.3.1     2.4.0     winget
+EOF
+    exit 0
+fi
+
+echo "Mock winget: perintah tidak dikenal: $*" >&2
+exit 2
